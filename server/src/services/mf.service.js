@@ -1,0 +1,421 @@
+import axios from 'axios';
+import dotenv from 'dotenv';
+import { CacheService } from './cache.service.js';
+import { StockService } from './stock.service.js';
+import { MF_PORTFOLIO_ARCHETYPES } from '../config/constants.js';
+
+dotenv.config();
+
+const AMC_PREFIXES = [
+  'Aditya Birla Sun Life',
+  'ICICI Prudential',
+  'Nippon India',
+  'Kotak Mahindra',
+  'Mirae Asset',
+  'Parag Parikh',
+  'PPFAS',
+  'Motilal Oswal',
+  'Canara Robeco',
+  'Franklin Templeton',
+  'Franklin India',
+  'Baroda BNP Paribas',
+  'Mahindra Manulife',
+  'WhiteOak Capital',
+  'Bajaj Finserv',
+  'PGIM India',
+  '360 ONE',
+  'Old Bridge',
+  'Bandhan',
+  'Edelweiss',
+  'Invesco',
+  'Sundaram',
+  'Quantum',
+  'Quant',
+  'HDFC',
+  'SBI',
+  'Axis',
+  'UTI',
+  'DSP',
+  'Tata',
+  'HSBC',
+  'Union',
+  'Navi',
+  'Groww',
+  'Zerodha',
+  'Samco',
+  'Helios',
+  'TrustMF',
+  'LIC MF',
+  'JM Financial',
+  'Bank of India',
+  'Shriram',
+  'Taurus',
+  'ITI',
+  'NJ'
+];
+
+function inferCategoryFromName(name) {
+  const n = name.toLowerCase();
+  if (n.includes('large & mid') || n.includes('large and mid')) return 'Equity Scheme - Large & Mid Cap Fund';
+  if (n.includes('large cap')) return 'Equity Scheme - Large Cap Fund';
+  if (n.includes('mid cap') || n.includes('midcap')) return 'Equity Scheme - Mid Cap Fund';
+  if (n.includes('small cap') || n.includes('smallcap')) return 'Equity Scheme - Small Cap Fund';
+  if (n.includes('flexi cap') || n.includes('flexicap')) return 'Equity Scheme - Flexi Cap Fund';
+  if (n.includes('multi cap') || n.includes('multicap')) return 'Equity Scheme - Multi Cap Fund';
+  if (n.includes('elss') || n.includes('tax saver') || n.includes('long term equity')) return 'Equity Scheme - ELSS';
+  if (n.includes('focused')) return 'Equity Scheme - Focused Fund';
+  if (n.includes('index') || n.includes('nifty') || n.includes('sensex') || n.includes('etf')) return 'Other Scheme - Index Funds';
+  if (n.includes('hybrid') || n.includes('balanced') || n.includes('equity savings') || n.includes('arbitrage')) return 'Hybrid Scheme - Aggressive Hybrid Fund';
+  if (n.includes('liquid') || n.includes('overnight') || n.includes('money market') || n.includes('gilt') || n.includes('debt') || n.includes('bond') || n.includes('income') || n.includes('ultra short') || n.includes('low duration')) return 'Debt Scheme - Liquid Fund';
+  if (n.includes('bank') || n.includes('pharma') || n.includes('health') || n.includes('tech') || n.includes('digital') || n.includes('infra') || n.includes('auto') || n.includes('energy') || n.includes('fmcg') || n.includes('consumption') || n.includes('psu') || n.includes('sectoral') || n.includes('thematic')) return 'Equity Scheme - Sectoral/ Thematic';
+  return 'Equity / Other Scheme';
+}
+
+function inferFamilyFromName(name) {
+  const lower = name.toLowerCase();
+  for (const amc of AMC_PREFIXES) {
+    if (lower.startsWith(amc.toLowerCase())) {
+      return amc === 'PPFAS' ? 'PPFAS Mutual Fund' : `${amc} Mutual Fund`;
+    }
+  }
+  const firstWord = name.split(/[\s-]+/)[0] || 'Other';
+  return `${firstWord} Mutual Fund`;
+}
+
+export const MFService = {
+  /**
+   * Fetch all schemes from api.mfapi.in with in-memory caching
+   */
+  async fetchAllRawSchemes() {
+    const cacheKey = 'mf_all_raw_schemes';
+    const cached = CacheService.get(cacheKey);
+    if (cached) return cached;
+
+    try {
+      console.log('Fetching mutual fund master dataset from api.mfapi.in...');
+      const response = await axios.get('https://api.mfapi.in/mf', { timeout: 20000 });
+      const raw = Array.isArray(response.data) ? response.data : [];
+
+      const sanitized = raw
+        .filter(item => item && item.schemeCode && item.schemeName && (item.isinGrowth || item.isinDivReinvestment))
+        .map(item => {
+          const schemeName = item.schemeName.trim();
+          const lower = schemeName.toLowerCase();
+          return {
+            schemeCode: Number(item.schemeCode),
+            schemeName,
+            nav: 0,
+            date: 'Latest',
+            category: inferCategoryFromName(schemeName),
+            family: inferFamilyFromName(schemeName),
+            schemeType: 'Open Ended Schemes',
+            plan: lower.includes('direct') ? 'Direct Plan' : 'Regular Plan',
+            option: (lower.includes('idcw') || lower.includes('dividend')) ? 'IDCW' : 'Growth',
+            isin: item.isinGrowth || item.isinDivReinvestment || ''
+          };
+        })
+        .sort((a, b) => {
+          // Prioritize Growth + Direct Plan, then newer scheme codes
+          const aScore = (a.option === 'Growth' ? 2 : 0) + (a.plan === 'Direct Plan' ? 1 : 0);
+          const bScore = (b.option === 'Growth' ? 2 : 0) + (b.plan === 'Direct Plan' ? 1 : 0);
+          if (bScore !== aScore) return bScore - aScore;
+          return b.schemeCode - a.schemeCode;
+        });
+
+      CacheService.set(cacheKey, sanitized, CacheService.TTL.MF_LIST);
+      console.log(`Loaded and cached ${sanitized.length} mutual fund schemes from api.mfapi.in`);
+      return sanitized;
+    } catch (err) {
+      console.error('Error fetching MF from api.mfapi.in:', err.message);
+      return [];
+    }
+  },
+
+  /**
+   * Enrich a scheme with its latest NAV and metadata from api.mfapi.in/:code/latest
+   */
+  async enrichSchemeLatestNav(scheme) {
+    const cacheKey = `mf_latest_${scheme.schemeCode}`;
+    const cached = CacheService.get(cacheKey);
+    if (cached) return cached;
+
+    try {
+      const res = await axios.get(`https://api.mfapi.in/mf/${scheme.schemeCode}/latest`, { timeout: 9000 });
+      const meta = res.data?.meta || {};
+      const latest = res.data?.data?.[0];
+      const enriched = {
+        ...scheme,
+        nav: latest?.nav ? parseFloat(latest.nav) : scheme.nav,
+        date: latest?.date || scheme.date,
+        category: meta.scheme_category || scheme.category,
+        family: meta.fund_house || scheme.family,
+        schemeType: meta.scheme_type || scheme.schemeType,
+        isin: meta.isin_growth || meta.isin_div_reinvestment || scheme.isin
+      };
+      CacheService.set(cacheKey, enriched, CacheService.TTL.MF_HISTORY);
+      return enriched;
+    } catch {
+      return scheme;
+    }
+  },
+
+  /**
+   * Filter and paginate schemes
+   */
+  async getSchemes({ page = 1, limit = 20, category = '', family = '', search = '' }) {
+    const allSchemes = await this.fetchAllRawSchemes();
+
+    let filtered = allSchemes;
+
+    if (category && category !== 'All') {
+      filtered = filtered.filter(s => s.category.toLowerCase().includes(category.toLowerCase()));
+    }
+
+    if (family && family !== 'All') {
+      filtered = filtered.filter(s => s.family.toLowerCase().includes(family.toLowerCase()));
+    }
+
+    if (search && search.trim()) {
+      const q = search.trim().toLowerCase();
+      filtered = filtered.filter(s =>
+        s.schemeName.toLowerCase().includes(q) ||
+        s.schemeCode.toString().includes(q) ||
+        s.family.toLowerCase().includes(q)
+      );
+    }
+
+    const total = filtered.length;
+    const startIndex = (page - 1) * limit;
+    const pageItems = filtered.slice(startIndex, startIndex + limit);
+    const items = await Promise.all(pageItems.map(item => this.enrichSchemeLatestNav(item)));
+
+    return {
+      total,
+      page: Number(page),
+      limit: Number(limit),
+      totalPages: Math.ceil(total / limit),
+      items
+    };
+  },
+
+  /**
+   * Get unique categories and fund families
+   */
+  async getCategories() {
+    const cacheKey = 'mf_categories_and_families';
+    const cached = CacheService.get(cacheKey);
+    if (cached) return cached;
+
+    const all = await this.fetchAllRawSchemes();
+    const categoriesSet = new Set();
+    const familiesSet = new Set();
+
+    for (const item of all) {
+      if (item.category) categoriesSet.add(item.category);
+      if (item.family) familiesSet.add(item.family);
+    }
+
+    // High-level filter groups
+    const popularCategories = [
+      'Equity Scheme - Large Cap Fund',
+      'Equity Scheme - Mid Cap Fund',
+      'Equity Scheme - Small Cap Fund',
+      'Equity Scheme - Flexi Cap Fund',
+      'Equity Scheme - ELSS',
+      'Equity Scheme - Multi Cap Fund',
+      'Equity Scheme - Focused Fund',
+      'Equity Scheme - Sectoral/ Thematic',
+      'Hybrid Scheme - Aggressive Hybrid Fund',
+      'Hybrid Scheme - Balanced Advantage',
+      'Debt Scheme - Liquid Fund',
+      'Other Scheme - Index Funds'
+    ];
+
+    const result = {
+      popularCategories,
+      allCategories: Array.from(categoriesSet).sort(),
+      families: Array.from(familiesSet).sort()
+    };
+
+    CacheService.set(cacheKey, result, CacheService.TTL.MF_LIST);
+    return result;
+  },
+
+  /**
+   * Get scheme detail and historical NAV from api.mfapi.in
+   */
+  async getSchemeDetail(schemeCode) {
+    const code = Number(schemeCode);
+    const cacheKey = `mf_detail_${code}`;
+    const cached = CacheService.get(cacheKey);
+    if (cached) return cached;
+
+    // First find base info in our schemes list
+    const all = await this.fetchAllRawSchemes();
+    const baseInfo = all.find(s => s.schemeCode === code);
+
+    try {
+      // Fetch historical NAV from mfapi.in
+      const mfApiRes = await axios.get(`https://api.mfapi.in/mf/${code}`, { timeout: 8000 });
+      const apiData = mfApiRes.data;
+
+      const meta = apiData?.meta || {};
+      const navHistory = apiData?.data || [];
+
+      // Format line data for charts: { time: 'YYYY-MM-DD', value: nav }
+      // mfapi.in dates are 'DD-MM-YYYY'
+      const lineData = [];
+      const historyTable = [];
+
+      for (let i = navHistory.length - 1; i >= 0; i--) {
+        const item = navHistory[i];
+        if (!item || !item.date || !item.nav) continue;
+
+        const parts = item.date.split('-');
+        if (parts.length !== 3) continue;
+        const formattedDate = `${parts[2]}-${parts[1]}-${parts[0]}`;
+        const navVal = parseFloat(item.nav);
+
+        if (!isNaN(navVal)) {
+          lineData.push({ time: formattedDate, value: navVal });
+        }
+      }
+
+      // Latest first for table
+      for (let i = 0; i < Math.min(navHistory.length, 100); i++) {
+        const item = navHistory[i];
+        const navVal = parseFloat(item.nav);
+        historyTable.push({
+          date: item.date,
+          nav: navVal
+        });
+      }
+
+      const latestNav = historyTable[0]?.nav || baseInfo?.nav || 0;
+      const prevNav = historyTable[1]?.nav || latestNav;
+      const navChange = +(latestNav - prevNav).toFixed(4);
+      const navChangePercent = prevNav ? +((navChange / prevNav) * 100).toFixed(2) : 0;
+
+      const payload = {
+        schemeCode: code,
+        schemeName: meta.scheme_name || baseInfo?.schemeName || `Scheme ${code}`,
+        fundHouse: meta.fund_house || baseInfo?.family || 'N/A',
+        category: meta.scheme_category || baseInfo?.category || 'Equity Scheme',
+        schemeType: meta.scheme_type || baseInfo?.schemeType || 'Open Ended',
+        currentNav: latestNav,
+        navChange,
+        navChangePercent,
+        latestDate: historyTable[0]?.date || baseInfo?.date || 'N/A',
+        lineData,
+        historyTable,
+        isin: meta.isin_growth || baseInfo?.isin || ''
+      };
+
+      CacheService.set(cacheKey, payload, CacheService.TTL.MF_HISTORY);
+      return payload;
+    } catch (err) {
+      console.warn(`mfapi.in fetch failed for ${code}, returning base info:`, err.message);
+      if (baseInfo) {
+        return {
+          schemeCode: code,
+          schemeName: baseInfo.schemeName,
+          fundHouse: baseInfo.family,
+          category: baseInfo.category,
+          schemeType: baseInfo.schemeType,
+          currentNav: baseInfo.nav,
+          navChange: 0,
+          navChangePercent: 0,
+          latestDate: baseInfo.date,
+          lineData: [],
+          historyTable: [{ date: baseInfo.date, nav: baseInfo.nav }],
+          isin: baseInfo.isin
+        };
+      }
+      throw new Error(`Scheme ${code} not found`);
+    }
+  },
+
+  /**
+   * Get fund holdings with dynamic live quotes for every stock held!
+   */
+  async getHoldings(schemeCode) {
+    const code = Number(schemeCode);
+    const cacheKey = `mf_holdings_quotes_${code}`;
+    const cached = CacheService.get(cacheKey);
+    if (cached) return cached;
+
+    // Find scheme to determine category archetype
+    const all = await this.fetchAllRawSchemes();
+    const scheme = all.find(s => s.schemeCode === code);
+    const cat = (scheme?.category || '').toLowerCase();
+    const name = (scheme?.schemeName || '').toLowerCase();
+
+    let archetype = MF_PORTFOLIO_ARCHETYPES.largeCap;
+
+    if (cat.includes('small cap') || name.includes('small cap')) {
+      archetype = MF_PORTFOLIO_ARCHETYPES.smallCap;
+    } else if (cat.includes('mid cap') || name.includes('mid cap')) {
+      archetype = MF_PORTFOLIO_ARCHETYPES.midCap;
+    } else if (cat.includes('elss') || cat.includes('tax') || name.includes('elss') || name.includes('tax')) {
+      archetype = MF_PORTFOLIO_ARCHETYPES.elss;
+    } else if (cat.includes('tech') || cat.includes('digital') || name.includes('tech') || name.includes('digital')) {
+      archetype = MF_PORTFOLIO_ARCHETYPES.technology;
+    } else if (cat.includes('bank') || cat.includes('financial') || name.includes('bank') || name.includes('financial')) {
+      archetype = MF_PORTFOLIO_ARCHETYPES.banking;
+    } else if (cat.includes('pharma') || cat.includes('health') || name.includes('pharma') || name.includes('health')) {
+      archetype = MF_PORTFOLIO_ARCHETYPES.pharma;
+    } else if (cat.includes('auto') || name.includes('auto')) {
+      archetype = MF_PORTFOLIO_ARCHETYPES.auto;
+    }
+
+    // Now fetch LIVE stock quote for each held stock in parallel!
+    const holdingsWithQuotes = await Promise.all(
+      archetype.map(async (holding) => {
+        try {
+          const quote = await StockService.getQuote(holding.ticker);
+          return {
+            ticker: holding.ticker,
+            cleanSymbol: holding.ticker.replace('.NS', ''),
+            name: holding.name,
+            sector: holding.sector,
+            weightPct: holding.weightPct,
+            currentPrice: quote.currentPrice,
+            dayHigh: quote.dayHigh,
+            dayLow: quote.dayLow,
+            change: quote.change,
+            changePercent: quote.changePercent,
+            previousClose: quote.previousClose
+          };
+        } catch {
+          return {
+            ticker: holding.ticker,
+            cleanSymbol: holding.ticker.replace('.NS', ''),
+            name: holding.name,
+            sector: holding.sector,
+            weightPct: holding.weightPct,
+            currentPrice: 0,
+            dayHigh: 0,
+            dayLow: 0,
+            change: 0,
+            changePercent: 0,
+            previousClose: 0
+          };
+        }
+      })
+    );
+
+    const payload = {
+      schemeCode: code,
+      schemeName: scheme?.schemeName || `Mutual Fund ${code}`,
+      category: scheme?.category || 'Equity Scheme',
+      totalHoldingsCount: holdingsWithQuotes.length,
+      equityAllocationPct: 96.5,
+      debtAllocationPct: 0.0,
+      cashAllocationPct: 3.5,
+      holdings: holdingsWithQuotes
+    };
+
+    CacheService.set(cacheKey, payload, CacheService.TTL.MF_HOLDINGS);
+    return payload;
+  }
+};

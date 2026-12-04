@@ -1,0 +1,126 @@
+export const POPULAR_NSE_STOCKS = [
+  { symbol: 'RELIANCE.NS', name: 'Reliance Industries Ltd.', sector: 'Energy / Conglomerate', cap: 'Large Cap' },
+  { symbol: 'TCS.NS', name: 'Tata Consultancy Services Ltd.', sector: 'Information Technology', cap: 'Large Cap' },
+  { symbol: 'HDFCBANK.NS', name: 'HDFC Bank Ltd.', sector: 'Banking & Financial Services', cap: 'Large Cap' },
+  { symbol: 'INFY.NS', name: 'Infosys Ltd.', sector: 'Information Technology', cap: 'Large Cap' },
+  { symbol: 'ICICIBANK.NS', name: 'ICICI Bank Ltd.', sector: 'Banking & Financial Services', cap: 'Large Cap' },
+  { symbol: 'BHARTIARTL.NS', name: 'Bharti Airtel Ltd.', sector: 'Telecommunications', cap: 'Large Cap' },
+  { symbol: 'SBIN.NS', name: 'State Bank of India', sector: 'Banking & Financial Services', cap: 'Large Cap' },
+  { symbol: 'ITC.NS', name: 'ITC Ltd.', sector: 'FMCG & Consumer Goods', cap: 'Large Cap' },
+  { symbol: 'LT.NS', name: 'Larsen & Toubro Ltd.', sector: 'Infrastructure & Engineering', cap: 'Large Cap' },
+  { symbol: 'HINDUNILVR.NS', name: 'Hindustan Unilever Ltd.', sector: 'FMCG & Consumer Goods', cap: 'Large Cap' },
+  { symbol: 'BAJFINANCE.NS', name: 'Bajaj Finance Ltd.', sector: 'Financial Services / NBFC', cap: 'Large Cap' },
+  { symbol: 'TATAMOTORS.NS', name: 'Tata Motors Ltd.', sector: 'Automobile', cap: 'Large Cap' },
+  { symbol: 'MARUTI.NS', name: 'Maruti Suzuki India Ltd.', sector: 'Automobile', cap: 'Large Cap' },
+  { symbol: 'SUNPHARMA.NS', name: 'Sun Pharmaceutical Industries Ltd.', sector: 'Healthcare & Pharmaceuticals', cap: 'Large Cap' },
+  { symbol: 'KOTAKBANK.NS', name: 'Kotak Mahindra Bank Ltd.', sector: 'Banking & Financial Services', cap: 'Large Cap' },
+  { symbol: 'AXISBANK.NS', name: 'Axis Bank Ltd.', sector: 'Banking & Financial Services', cap: 'Large Cap' },
+  { symbol: 'HCLTECH.NS', name: 'HCL Technologies Ltd.', sector: 'Information Technology', cap: 'Large Cap' },
+  { symbol: 'TITAN.NS', name: 'Titan Company Ltd.', sector: 'Consumer Discretionary', cap: 'Large Cap' },
+  { symbol: 'ASIANPAINT.NS', name: 'Asian Paints Ltd.', sector: 'Paints & Chemical', cap: 'Large Cap' },
+  { symbol: 'NTPC.NS', name: 'NTPC Ltd.', sector: 'Power & Utilities', cap: 'Large Cap' },
+  { symbol: 'POWERGRID.NS', name: 'Power Grid Corporation of India', sector: 'Power & Utilities', cap: 'Large Cap' },
+  { symbol: 'ONGC.NS', name: 'Oil & Natural Gas Corporation Ltd.', sector: 'Oil & Gas Exploration', cap: 'Large Cap' },
+  { symbol: 'TATASTEEL.NS', name: 'Tata Steel Ltd.', sector: 'Metals & Mining', cap: 'Large Cap' },
+  { symbol: 'M&M.NS', name: 'Mahindra & Mahindra Ltd.', sector: 'Automobile', cap: 'Large Cap' },
+  { symbol: 'ADANIENT.NS', name: 'Adani Enterprises Ltd.', sector: 'Conglomerate & Trade', cap: 'Large Cap' },
+  { symbol: 'ADANIPORTS.NS', name: 'Adani Ports and Special Economic Zone', sector: 'Ports & Logistics', cap: 'Large Cap' },
+  { symbol: 'COALINDIA.NS', name: 'Coal India Ltd.', sector: 'Mining & Resources', cap: 'Large Cap' },
+  { symbol: 'BAJAJFINSV.NS', name: 'Bajaj Finserv Ltd.', sector: 'Financial Services', cap: 'Large Cap' },
+  { symbol: 'WIPRO.NS', name: 'Wipro Ltd.', sector: 'Information Technology', cap: 'Large Cap' },
+  { symbol: 'ULTRACEMCO.NS', name: 'UltraTech Cement Ltd.', sector: 'Cement & Materials', cap: 'Large Cap' },
+  // Mid Cap Stars
+  { symbol: 'PERSISTENT.NS', name: 'Persistent Systems Ltd.', sector: 'Information Technology', cap: 'Mid Cap' },
+  { symbol: 'COFORGE.NS', name: 'Coforge Ltd.', sector: 'Information Technology', cap: 'Mid Cap' },
+  { symbol: 'POLYCAB.NS', name: 'Polycab India Ltd.', sector: 'Cables & Industrial', cap: 'Mid Cap' },
+  { symbol: 'DIXON.NS', name: 'Dixon Technologies (India) Ltd.', sector: 'Electronics & Manufacturing', cap: 'Mid Cap' },
+  { symbol: 'TRENT.NS', name: 'Trent Ltd. (Tata)', sector: 'Retail & Consumer', cap: 'Large Cap' },
+  { symbol: 'MAXHEALTH.NS', name: 'Max Healthcare Institute Ltd.', sector: 'Healthcare & Hospitals', cap: 'Mid Cap' },
+  { symbol: 'BEL.NS', name: 'Bharat Electronics Ltd.', sector: 'Defense & Electronics', cap: 'Large Cap' },
+  { symbol: 'HAL.NS', name: 'Hindustan Aeronautics Ltd.', sector: 'Defense & Aerospace', cap: 'Large Cap' },
+  { symbol: 'FEDERALBNK.NS', name: 'The Federal Bank Ltd.', sector: 'Banking', cap: 'Mid Cap' },
+  { symbol: 'TATAPOWER.NS', name: 'Tata Power Company Ltd.', sector: 'Power & Green Energy', cap: 'Large Cap' }
+];
+
+export const MF_PORTFOLIO_ARCHETYPES = {
+  largeCap: [
+    { ticker: 'HDFCBANK.NS', name: 'HDFC Bank Ltd.', sector: 'Banking', weightPct: 9.85 },
+    { ticker: 'ICICIBANK.NS', name: 'ICICI Bank Ltd.', sector: 'Banking', weightPct: 8.74 },
+    { ticker: 'RELIANCE.NS', name: 'Reliance Industries Ltd.', sector: 'Energy', weightPct: 8.42 },
+    { ticker: 'INFY.NS', name: 'Infosys Ltd.', sector: 'IT Services', weightPct: 7.15 },
+    { ticker: 'TCS.NS', name: 'Tata Consultancy Services Ltd.', sector: 'IT Services', weightPct: 6.30 },
+    { ticker: 'BHARTIARTL.NS', name: 'Bharti Airtel Ltd.', sector: 'Telecom', weightPct: 5.40 },
+    { ticker: 'LT.NS', name: 'Larsen & Toubro Ltd.', sector: 'Capital Goods', weightPct: 4.95 },
+    { ticker: 'ITC.NS', name: 'ITC Ltd.', sector: 'FMCG', weightPct: 4.25 },
+    { ticker: 'SBIN.NS', name: 'State Bank of India', sector: 'Banking', weightPct: 3.80 },
+    { ticker: 'KOTAKBANK.NS', name: 'Kotak Mahindra Bank Ltd.', sector: 'Banking', weightPct: 3.50 },
+    { ticker: 'AXISBANK.NS', name: 'Axis Bank Ltd.', sector: 'Banking', weightPct: 3.20 },
+    { ticker: 'TATAMOTORS.NS', name: 'Tata Motors Ltd.', sector: 'Automobile', weightPct: 2.90 }
+  ],
+  midCap: [
+    { ticker: 'PERSISTENT.NS', name: 'Persistent Systems Ltd.', sector: 'IT Services', weightPct: 6.80 },
+    { ticker: 'COFORGE.NS', name: 'Coforge Ltd.', sector: 'IT Services', weightPct: 6.20 },
+    { ticker: 'POLYCAB.NS', name: 'Polycab India Ltd.', sector: 'Electrical Goods', weightPct: 5.90 },
+    { ticker: 'DIXON.NS', name: 'Dixon Technologies Ltd.', sector: 'Electronics', weightPct: 5.40 },
+    { ticker: 'TRENT.NS', name: 'Trent Ltd.', sector: 'Retail', weightPct: 5.10 },
+    { ticker: 'MAXHEALTH.NS', name: 'Max Healthcare Institute', sector: 'Healthcare', weightPct: 4.80 },
+    { ticker: 'FEDERALBNK.NS', name: 'The Federal Bank Ltd.', sector: 'Banking', weightPct: 4.50 },
+    { ticker: 'BEL.NS', name: 'Bharat Electronics Ltd.', sector: 'Defense', weightPct: 4.20 },
+    { ticker: 'TATAPOWER.NS', name: 'Tata Power Company Ltd.', sector: 'Power', weightPct: 3.90 },
+    { ticker: 'HAL.NS', name: 'Hindustan Aeronautics Ltd.', sector: 'Defense', weightPct: 3.70 }
+  ],
+  smallCap: [
+    { ticker: 'DIXON.NS', name: 'Dixon Technologies Ltd.', sector: 'Electronics', weightPct: 5.80 },
+    { ticker: 'PERSISTENT.NS', name: 'Persistent Systems Ltd.', sector: 'IT Services', weightPct: 5.40 },
+    { ticker: 'FEDERALBNK.NS', name: 'The Federal Bank Ltd.', sector: 'Banking', weightPct: 4.90 },
+    { ticker: 'POLYCAB.NS', name: 'Polycab India Ltd.', sector: 'Manufacturing', weightPct: 4.70 },
+    { ticker: 'MAXHEALTH.NS', name: 'Max Healthcare Institute', sector: 'Healthcare', weightPct: 4.30 },
+    { ticker: 'TATAPOWER.NS', name: 'Tata Power Company Ltd.', sector: 'Power', weightPct: 3.90 },
+    { ticker: 'BEL.NS', name: 'Bharat Electronics Ltd.', sector: 'Defense', weightPct: 3.80 },
+    { ticker: 'COFORGE.NS', name: 'Coforge Ltd.', sector: 'IT Services', weightPct: 3.50 }
+  ],
+  elss: [
+    { ticker: 'ICICIBANK.NS', name: 'ICICI Bank Ltd.', sector: 'Banking', weightPct: 8.90 },
+    { ticker: 'HDFCBANK.NS', name: 'HDFC Bank Ltd.', sector: 'Banking', weightPct: 8.50 },
+    { ticker: 'RELIANCE.NS', name: 'Reliance Industries Ltd.', sector: 'Energy', weightPct: 7.80 },
+    { ticker: 'INFY.NS', name: 'Infosys Ltd.', sector: 'IT Services', weightPct: 6.90 },
+    { ticker: 'LT.NS', name: 'Larsen & Toubro Ltd.', sector: 'Infrastructure', weightPct: 5.40 },
+    { ticker: 'TCS.NS', name: 'Tata Consultancy Services Ltd.', sector: 'IT Services', weightPct: 5.10 },
+    { ticker: 'BHARTIARTL.NS', name: 'Bharti Airtel Ltd.', sector: 'Telecom', weightPct: 4.60 },
+    { ticker: 'TITAN.NS', name: 'Titan Company Ltd.', sector: 'Consumer', weightPct: 4.10 },
+    { ticker: 'TATAMOTORS.NS', name: 'Tata Motors Ltd.', sector: 'Automobile', weightPct: 3.70 },
+    { ticker: 'AXISBANK.NS', name: 'Axis Bank Ltd.', sector: 'Banking', weightPct: 3.30 }
+  ],
+  banking: [
+    { ticker: 'HDFCBANK.NS', name: 'HDFC Bank Ltd.', sector: 'Private Banking', weightPct: 24.50 },
+    { ticker: 'ICICIBANK.NS', name: 'ICICI Bank Ltd.', sector: 'Private Banking', weightPct: 21.20 },
+    { ticker: 'SBIN.NS', name: 'State Bank of India', sector: 'Public Sector Banking', weightPct: 14.80 },
+    { ticker: 'AXISBANK.NS', name: 'Axis Bank Ltd.', sector: 'Private Banking', weightPct: 12.30 },
+    { ticker: 'KOTAKBANK.NS', name: 'Kotak Mahindra Bank Ltd.', sector: 'Private Banking', weightPct: 10.10 },
+    { ticker: 'FEDERALBNK.NS', name: 'The Federal Bank Ltd.', sector: 'Private Banking', weightPct: 5.40 },
+    { ticker: 'BAJFINANCE.NS', name: 'Bajaj Finance Ltd.', sector: 'NBFC / Lending', weightPct: 4.90 }
+  ],
+  technology: [
+    { ticker: 'TCS.NS', name: 'Tata Consultancy Services Ltd.', sector: 'IT Services', weightPct: 22.40 },
+    { ticker: 'INFY.NS', name: 'Infosys Ltd.', sector: 'IT Services', weightPct: 20.80 },
+    { ticker: 'HCLTECH.NS', name: 'HCL Technologies Ltd.', sector: 'IT Services', weightPct: 12.50 },
+    { ticker: 'WIPRO.NS', name: 'Wipro Ltd.', sector: 'IT Services', weightPct: 8.70 },
+    { ticker: 'PERSISTENT.NS', name: 'Persistent Systems Ltd.', sector: 'Product Engineering', weightPct: 7.90 },
+    { ticker: 'COFORGE.NS', name: 'Coforge Ltd.', sector: 'IT Services', weightPct: 7.40 },
+    { ticker: 'DIXON.NS', name: 'Dixon Technologies Ltd.', sector: 'EMS / Hardware', weightPct: 5.20 }
+  ],
+  pharma: [
+    { ticker: 'SUNPHARMA.NS', name: 'Sun Pharmaceutical Industries', sector: 'Specialty Pharma', weightPct: 23.50 },
+    { ticker: 'MAXHEALTH.NS', name: 'Max Healthcare Institute Ltd.', sector: 'Hospitals', weightPct: 14.20 },
+    { ticker: 'HINDUNILVR.NS', name: 'Hindustan Unilever Ltd.', sector: 'Healthcare & Wellness', weightPct: 8.60 },
+    { ticker: 'ITC.NS', name: 'ITC Ltd.', sector: 'FMCG / Health', weightPct: 7.50 },
+    { ticker: 'DIXON.NS', name: 'Dixon Technologies Ltd.', sector: 'Med Devices', weightPct: 6.30 }
+  ],
+  auto: [
+    { ticker: 'TATAMOTORS.NS', name: 'Tata Motors Ltd.', sector: 'Automobile & EV', weightPct: 24.80 },
+    { ticker: 'MARUTI.NS', name: 'Maruti Suzuki India Ltd.', sector: 'Passenger Vehicles', weightPct: 22.40 },
+    { ticker: 'M&M.NS', name: 'Mahindra & Mahindra Ltd.', sector: 'Utility & Farm Auto', weightPct: 19.50 },
+    { ticker: 'BAJAJFINSV.NS', name: 'Bajaj Auto / Finserv', sector: 'Two Wheelers', weightPct: 9.30 },
+    { ticker: 'BEL.NS', name: 'Bharat Electronics Ltd.', sector: 'Auto Electronics', weightPct: 5.80 }
+  ]
+};

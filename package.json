@@ -1,0 +1,10 @@
+{
+  "name": "stock-analyzer",
+  "version": "1.0.0",
+  "description": "Stock and Mutual Fund Analyzer Platform",
+  "scripts": {
+    "start:server": "cd server && npm start",
+    "start:client": "cd client && npm run dev",
+    "dev:server": "cd server && npm run dev"
+  }
+}
