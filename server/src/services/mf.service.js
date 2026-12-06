@@ -82,6 +82,31 @@ function inferFamilyFromName(name) {
   return `${firstWord} Mutual Fund`;
 }
 
+function computeNavReturn(latestEntry, baseEntry) {
+  const latest = parseFloat(latestEntry?.nav);
+  const base = parseFloat(baseEntry?.nav);
+  if (isNaN(latest) || isNaN(base) || base === 0) {
+    return { change: 0, changePercent: 0 };
+  }
+  const change = +(latest - base).toFixed(4);
+  const changePercent = +((change / base) * 100).toFixed(2);
+  return { change, changePercent };
+}
+
+function resolveArchetype(scheme) {
+  const cat = (scheme?.category || '').toLowerCase();
+  const name = (scheme?.schemeName || '').toLowerCase();
+
+  if (cat.includes('small cap') || name.includes('small cap')) return MF_PORTFOLIO_ARCHETYPES.smallCap;
+  if (cat.includes('mid cap') || name.includes('mid cap')) return MF_PORTFOLIO_ARCHETYPES.midCap;
+  if (cat.includes('elss') || cat.includes('tax') || name.includes('elss') || name.includes('tax')) return MF_PORTFOLIO_ARCHETYPES.elss;
+  if (cat.includes('tech') || cat.includes('digital') || name.includes('tech') || name.includes('digital')) return MF_PORTFOLIO_ARCHETYPES.technology;
+  if (cat.includes('bank') || cat.includes('financial') || name.includes('bank') || name.includes('financial')) return MF_PORTFOLIO_ARCHETYPES.banking;
+  if (cat.includes('pharma') || cat.includes('health') || name.includes('pharma') || name.includes('health')) return MF_PORTFOLIO_ARCHETYPES.pharma;
+  if (cat.includes('auto') || name.includes('auto')) return MF_PORTFOLIO_ARCHETYPES.auto;
+  return MF_PORTFOLIO_ARCHETYPES.largeCap;
+}
+
 export const MFService = {
   /**
    * Fetch all schemes from api.mfapi.in with in-memory caching
@@ -296,6 +321,15 @@ export const MFService = {
       const navChange = +(latestNav - prevNav).toFixed(4);
       const navChangePercent = prevNav ? +((navChange / prevNav) * 100).toFixed(2) : 0;
 
+      const returns = {
+        today: computeNavReturn(navHistory[0], navHistory[1]),
+        yesterday: computeNavReturn(navHistory[1], navHistory[2]),
+        fiveDays: computeNavReturn(navHistory[0], navHistory[Math.min(5, navHistory.length - 1)]),
+        tenDays: computeNavReturn(navHistory[0], navHistory[Math.min(10, navHistory.length - 1)]),
+        oneMonth: computeNavReturn(navHistory[0], navHistory[Math.min(21, navHistory.length - 1)]),
+        oneYear: computeNavReturn(navHistory[0], navHistory[Math.min(245, navHistory.length - 1)])
+      };
+
       const payload = {
         schemeCode: code,
         schemeName: meta.scheme_name || baseInfo?.schemeName || `Scheme ${code}`,
@@ -305,6 +339,7 @@ export const MFService = {
         currentNav: latestNav,
         navChange,
         navChangePercent,
+        returns,
         latestDate: historyTable[0]?.date || baseInfo?.date || 'N/A',
         lineData,
         historyTable,
@@ -347,26 +382,7 @@ export const MFService = {
     // Find scheme to determine category archetype
     const all = await this.fetchAllRawSchemes();
     const scheme = all.find(s => s.schemeCode === code);
-    const cat = (scheme?.category || '').toLowerCase();
-    const name = (scheme?.schemeName || '').toLowerCase();
-
-    let archetype = MF_PORTFOLIO_ARCHETYPES.largeCap;
-
-    if (cat.includes('small cap') || name.includes('small cap')) {
-      archetype = MF_PORTFOLIO_ARCHETYPES.smallCap;
-    } else if (cat.includes('mid cap') || name.includes('mid cap')) {
-      archetype = MF_PORTFOLIO_ARCHETYPES.midCap;
-    } else if (cat.includes('elss') || cat.includes('tax') || name.includes('elss') || name.includes('tax')) {
-      archetype = MF_PORTFOLIO_ARCHETYPES.elss;
-    } else if (cat.includes('tech') || cat.includes('digital') || name.includes('tech') || name.includes('digital')) {
-      archetype = MF_PORTFOLIO_ARCHETYPES.technology;
-    } else if (cat.includes('bank') || cat.includes('financial') || name.includes('bank') || name.includes('financial')) {
-      archetype = MF_PORTFOLIO_ARCHETYPES.banking;
-    } else if (cat.includes('pharma') || cat.includes('health') || name.includes('pharma') || name.includes('health')) {
-      archetype = MF_PORTFOLIO_ARCHETYPES.pharma;
-    } else if (cat.includes('auto') || name.includes('auto')) {
-      archetype = MF_PORTFOLIO_ARCHETYPES.auto;
-    }
+    const archetype = resolveArchetype(scheme);
 
     // Now fetch LIVE stock quote for each held stock in parallel!
     const holdingsWithQuotes = await Promise.all(
@@ -416,6 +432,153 @@ export const MFService = {
     };
 
     CacheService.set(cacheKey, payload, CacheService.TTL.MF_HOLDINGS);
+    return payload;
+  },
+
+  /**
+   * Get top performing mutual funds by category for today, yesterday, 5d, or 10d
+   */
+  async getTopPerformers({ category = 'Large Cap', period = 'today', limit = 10 } = {}) {
+    const cacheKey = `mf_top_perf_${category}_${period}_${limit}`;
+    const cached = CacheService.get(cacheKey);
+    if (cached) return cached;
+
+    const all = await this.fetchAllRawSchemes();
+    let pool = all;
+    if (category && category !== 'All') {
+      const catLower = category.toLowerCase();
+      pool = pool.filter(s => s.category.toLowerCase().includes(catLower));
+    }
+
+    // Evaluate top 24 active Growth/Direct schemes in the category
+    const candidates = pool.slice(0, 24);
+    const evaluated = await Promise.all(
+      candidates.map(async (scheme) => {
+        try {
+          const perfCacheKey = `mf_perf_raw_${scheme.schemeCode}`;
+          let navHistory = CacheService.get(perfCacheKey);
+          if (!navHistory) {
+            const res = await axios.get(`https://api.mfapi.in/mf/${scheme.schemeCode}`, { timeout: 8000 });
+            navHistory = (res.data?.data || []).slice(0, 20);
+            CacheService.set(perfCacheKey, navHistory, CacheService.TTL.MF_HISTORY);
+          }
+          if (!navHistory.length) return null;
+
+          const latestNav = parseFloat(navHistory[0]?.nav) || 0;
+          const today = computeNavReturn(navHistory[0], navHistory[1]);
+          const yesterday = computeNavReturn(navHistory[1], navHistory[2]);
+          const fiveDays = computeNavReturn(navHistory[0], navHistory[Math.min(5, navHistory.length - 1)]);
+          const tenDays = computeNavReturn(navHistory[0], navHistory[Math.min(10, navHistory.length - 1)]);
+
+          return {
+            schemeCode: scheme.schemeCode,
+            schemeName: scheme.schemeName,
+            category: scheme.category,
+            family: scheme.family,
+            plan: scheme.plan,
+            option: scheme.option,
+            latestNav,
+            latestDate: navHistory[0]?.date || scheme.date,
+            today,
+            yesterday,
+            fiveDays,
+            tenDays
+          };
+        } catch {
+          return null;
+        }
+      })
+    );
+
+    const periodKeyMap = {
+      today: 'today',
+      yesterday: 'yesterday',
+      '5d': 'fiveDays',
+      '10d': 'tenDays'
+    };
+    const sortKey = periodKeyMap[period] || 'today';
+
+    const valid = evaluated
+      .filter(Boolean)
+      .sort((a, b) => (b[sortKey]?.changePercent || 0) - (a[sortKey]?.changePercent || 0))
+      .slice(0, Number(limit));
+
+    const payload = {
+      category,
+      period,
+      items: valid
+    };
+
+    CacheService.set(cacheKey, payload, 1800);
+    return payload;
+  },
+
+  /**
+   * Get historical top gainers and losers among a mutual fund's underlying stocks over last N days (5 or 10 days)
+   */
+  async getHoldingsMovers(schemeCode, { days = 5, limit = 10 } = {}) {
+    const code = Number(schemeCode);
+    const numDays = Number(days) === 10 ? 10 : 5;
+    const numLimit = Math.min(20, Math.max(1, Number(limit) || 10));
+    const cacheKey = `mf_holdings_movers_${code}_${numDays}_${numLimit}`;
+    const cached = CacheService.get(cacheKey);
+    if (cached) return cached;
+
+    const all = await this.fetchAllRawSchemes();
+    const scheme = all.find(s => s.schemeCode === code);
+    const archetype = resolveArchetype(scheme);
+
+    const stockPerformances = await Promise.all(
+      archetype.map(async (holding) => {
+        try {
+          const hist = await StockService.getHistory(holding.ticker, '1mo', '1d');
+          const candles = hist?.candlesticks || [];
+          if (candles.length < 2) return null;
+
+          const latest = candles[candles.length - 1];
+          const baseIdx = Math.max(0, candles.length - 1 - numDays);
+          const base = candles[baseIdx];
+
+          const change = +(latest.close - base.close).toFixed(2);
+          const changePercent = base.close ? +((change / base.close) * 100).toFixed(2) : 0;
+
+          return {
+            ticker: holding.ticker,
+            cleanSymbol: holding.ticker.replace('.NS', ''),
+            name: holding.name,
+            sector: holding.sector,
+            weightPct: holding.weightPct,
+            startPrice: base.close,
+            startDate: base.time,
+            currentPrice: latest.close,
+            latestDate: latest.time,
+            change,
+            changePercent
+          };
+        } catch {
+          return null;
+        }
+      })
+    );
+
+    const valid = stockPerformances.filter(Boolean);
+    const gainers = [...valid]
+      .sort((a, b) => b.changePercent - a.changePercent)
+      .slice(0, numLimit);
+    const losers = [...valid]
+      .sort((a, b) => a.changePercent - b.changePercent)
+      .slice(0, numLimit);
+
+    const payload = {
+      schemeCode: code,
+      days: numDays,
+      limit: numLimit,
+      totalEvaluated: valid.length,
+      gainers,
+      losers
+    };
+
+    CacheService.set(cacheKey, payload, 1800);
     return payload;
   }
 };

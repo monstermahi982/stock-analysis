@@ -19,6 +19,10 @@ export default function MFDetailPage({ schemeCode, onBack, onSelectStock }) {
   const [detail, setDetail] = useState(null);
   const [holdings, setHoldings] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [moverDays, setMoverDays] = useState(5); // 5 | 10
+  const [moverLimit, setMoverLimit] = useState(5); // 5 | 10 | 20
+  const [movers, setMovers] = useState(null);
+  const [moversLoading, setMoversLoading] = useState(true);
 
   async function loadData() {
     try {
@@ -39,6 +43,21 @@ export default function MFDetailPage({ schemeCode, onBack, onSelectStock }) {
   useEffect(() => {
     loadData();
   }, [schemeCode]);
+
+  useEffect(() => {
+    async function loadMovers() {
+      try {
+        setMoversLoading(true);
+        const res = await MutualFundAPI.getMovers(schemeCode, { days: moverDays, limit: moverLimit });
+        setMovers(res);
+      } catch (err) {
+        console.error('Error loading MF movers:', err);
+      } finally {
+        setMoversLoading(false);
+      }
+    }
+    loadMovers();
+  }, [schemeCode, moverDays, moverLimit]);
 
   if (loading && !detail) {
     return (
@@ -133,6 +152,33 @@ export default function MFDetailPage({ schemeCode, onBack, onSelectStock }) {
             <div style={{ width: `${holdings?.cashAllocationPct || 5}%`, background: '#10b981' }} />
           </div>
         </div>
+
+        {/* NAV Returns Strip (Today, Yesterday, 5d, 10d, 1m, 1y) */}
+        {detail?.returns && (
+          <div className="stats-grid" style={{ marginTop: '1.25rem', paddingTop: '1.25rem', borderTop: '1px solid rgba(255, 255, 255, 0.06)' }}>
+            {[
+              { label: 'Today', data: detail.returns.today },
+              { label: 'Yesterday', data: detail.returns.yesterday },
+              { label: 'Last 5 Days', data: detail.returns.fiveDays },
+              { label: 'Last 10 Days', data: detail.returns.tenDays },
+              { label: '1 Month', data: detail.returns.oneMonth },
+              { label: '1 Year', data: detail.returns.oneYear }
+            ].map(item => {
+              const up = (item.data?.changePercent || 0) >= 0;
+              return (
+                <div key={item.label} className="stat-box">
+                  <div className="stat-box-label">{item.label} Return</div>
+                  <div className="stat-box-value" style={{ fontSize: '1rem', color: up ? '#10b981' : '#f43f5e' }}>
+                    {up ? `+${item.data?.changePercent || 0}%` : `${item.data?.changePercent || 0}%`}
+                  </div>
+                  <div style={{ fontSize: '0.72rem', color: '#94a3b8', fontFamily: 'JetBrains Mono' }}>
+                    {up ? `+₹${item.data?.change?.toFixed(2) || '0.00'}` : `₹${item.data?.change?.toFixed(2) || '0.00'}`}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Historical NAV Line Chart */}
@@ -147,6 +193,145 @@ export default function MFDetailPage({ schemeCode, onBack, onSelectStock }) {
           <div className="loader-container">
             <div className="spinner"></div>
             <p style={{ color: '#94a3b8' }}>Loading historical NAV records...</p>
+          </div>
+        )}
+      </div>
+
+      {/* Historical Top Gainers & Losers among Fund Stocks (Last 5 or 10 Days) */}
+      <div className="glass-card" style={{ marginBottom: '2rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+          <div>
+            <h3 style={{ fontSize: '1.15rem', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <TrendingUp size={18} color="#10b981" /> Portfolio Stock Movers (Last {moverDays} Days)
+            </h3>
+            <p style={{ color: '#94a3b8', fontSize: '0.82rem', marginTop: '0.2rem' }}>
+              Top {moverLimit} gainers and losers among this fund&apos;s underlying stocks with value (₹) and % change
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <button
+              onClick={() => setMoverDays(5)}
+              className={`btn-secondary ${moverDays === 5 ? 'active' : ''}`}
+              style={{ padding: '0.35rem 0.7rem', fontSize: '0.8rem' }}
+            >
+              Last 5 Days
+            </button>
+            <button
+              onClick={() => setMoverDays(10)}
+              className={`btn-secondary ${moverDays === 10 ? 'active' : ''}`}
+              style={{ padding: '0.35rem 0.7rem', fontSize: '0.8rem' }}
+            >
+              Last 10 Days
+            </button>
+            <select
+              value={moverLimit}
+              onChange={(e) => setMoverLimit(Number(e.target.value))}
+              style={{
+                background: '#0f172a',
+                color: '#fff',
+                border: '1px solid rgba(255, 255, 255, 0.15)',
+                padding: '0.35rem 0.6rem',
+                borderRadius: '6px',
+                fontSize: '0.8rem',
+                outline: 'none'
+              }}
+            >
+              <option value={5}>Top 5</option>
+              <option value={10}>Top 10</option>
+              <option value={20}>Top 20</option>
+            </select>
+          </div>
+        </div>
+
+        {moversLoading ? (
+          <div className="loader-container" style={{ padding: '2rem' }}>
+            <div className="spinner"></div>
+            <p style={{ color: '#94a3b8', fontSize: '0.85rem' }}>Analyzing {moverDays}-day stock performance...</p>
+          </div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '1.25rem' }}>
+            {/* Top Gainers */}
+            <div style={{ background: 'rgba(16, 185, 129, 0.04)', border: '1px solid rgba(16, 185, 129, 0.15)', borderRadius: '12px', padding: '1rem' }}>
+              <h4 style={{ fontSize: '0.95rem', fontWeight: '700', color: '#10b981', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <TrendingUp size={16} /> Top {moverLimit} Gainers ({moverDays}D)
+              </h4>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                {(movers?.gainers || []).map((s, idx) => (
+                  <div
+                    key={s.ticker}
+                    onClick={() => onSelectStock(s.ticker)}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      padding: '0.55rem 0.75rem',
+                      background: 'rgba(15, 23, 42, 0.65)',
+                      borderRadius: '8px',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: '700', color: '#fff', fontSize: '0.85rem' }}>
+                        #{idx + 1} {s.cleanSymbol}
+                      </div>
+                      <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
+                        ₹{s.startPrice} → ₹{s.currentPrice}
+                      </div>
+                    </div>
+                    <div style={{ textAlign: 'right', fontFamily: 'JetBrains Mono' }}>
+                      <div style={{ fontSize: '0.85rem', fontWeight: '700', color: '#10b981' }}>
+                        {s.changePercent >= 0 ? `+${s.changePercent}%` : `${s.changePercent}%`}
+                      </div>
+                      <div style={{ fontSize: '0.72rem', color: '#cbd5e1' }}>
+                        {s.change >= 0 ? `+₹${s.change}` : `₹${s.change}`}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Top Losers */}
+            <div style={{ background: 'rgba(244, 63, 94, 0.04)', border: '1px solid rgba(244, 63, 94, 0.15)', borderRadius: '12px', padding: '1rem' }}>
+              <h4 style={{ fontSize: '0.95rem', fontWeight: '700', color: '#f43f5e', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <TrendingDown size={16} /> Top {moverLimit} Losers ({moverDays}D)
+              </h4>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                {(movers?.losers || []).map((s, idx) => (
+                  <div
+                    key={s.ticker}
+                    onClick={() => onSelectStock(s.ticker)}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      padding: '0.55rem 0.75rem',
+                      background: 'rgba(15, 23, 42, 0.65)',
+                      borderRadius: '8px',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: '700', color: '#fff', fontSize: '0.85rem' }}>
+                        #{idx + 1} {s.cleanSymbol}
+                      </div>
+                      <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
+                        ₹{s.startPrice} → ₹{s.currentPrice}
+                      </div>
+                    </div>
+                    <div style={{ textAlign: 'right', fontFamily: 'JetBrains Mono' }}>
+                      <div style={{ fontSize: '0.85rem', fontWeight: '700', color: '#f43f5e' }}>
+                        {s.changePercent >= 0 ? `+${s.changePercent}%` : `${s.changePercent}%`}
+                      </div>
+                      <div style={{ fontSize: '0.72rem', color: '#cbd5e1' }}>
+                        {s.change >= 0 ? `+₹${s.change}` : `₹${s.change}`}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         )}
       </div>

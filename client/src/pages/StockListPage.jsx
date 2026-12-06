@@ -13,6 +13,12 @@ export default function StockListPage({ onSelectStock }) {
   const [sortField, setSortField] = useState('changePercent');
   const [sortAsc, setSortAsc] = useState(false);
 
+  // Market movers tracker state
+  const [moverDays, setMoverDays] = useState(5); // 1 | 5 | 10
+  const [moverLimit, setMoverLimit] = useState(5); // 5 | 10 | 20
+  const [movers, setMovers] = useState(null);
+  const [moversLoading, setMoversLoading] = useState(true);
+
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(searchTerm);
@@ -41,6 +47,21 @@ export default function StockListPage({ onSelectStock }) {
     }
     fetchDirectory();
   }, [page, debouncedSearch]);
+
+  useEffect(() => {
+    async function fetchMovers() {
+      try {
+        setMoversLoading(true);
+        const res = await StockAPI.getMovers({ days: moverDays, limit: moverLimit });
+        setMovers(res);
+      } catch (err) {
+        console.error('Failed to load market movers:', err);
+      } finally {
+        setMoversLoading(false);
+      }
+    }
+    fetchMovers();
+  }, [moverDays, moverLimit]);
 
   // Sorting current page
   const sorted = [...stocks].sort((a, b) => {
@@ -88,6 +109,119 @@ export default function StockListPage({ onSelectStock }) {
             onChange={(e) => setSearchTerm(e.target.value)}
           />
         </div>
+      </div>
+
+      {/* NSE Market Movers Tracker (Today / 5D / 10D, Top 5 / 10 / 20) */}
+      <div className="glass-card" style={{ marginBottom: '1.5rem', padding: '1.25rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+          <div>
+            <h2 style={{ fontSize: '1.1rem', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#fff' }}>
+              <TrendingUp size={18} color="#10b981" /> NSE Stock Movers Tracker ({moverDays === 1 ? 'Today' : `Last ${moverDays} Days`})
+            </h2>
+            <p style={{ fontSize: '0.8rem', color: '#94a3b8', marginTop: '0.15rem' }}>
+              Top {moverLimit} gainers and losers across leading NSE equities with value (₹) and % change
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+            {[
+              { label: 'Today (1D)', value: 1 },
+              { label: 'Last 5 Days', value: 5 },
+              { label: 'Last 10 Days', value: 10 }
+            ].map(opt => (
+              <button
+                key={opt.value}
+                onClick={() => setMoverDays(opt.value)}
+                className={`btn-secondary ${moverDays === opt.value ? 'active' : ''}`}
+                style={{ padding: '0.35rem 0.65rem', fontSize: '0.78rem' }}
+              >
+                {opt.label}
+              </button>
+            ))}
+
+            <select
+              value={moverLimit}
+              onChange={(e) => setMoverLimit(Number(e.target.value))}
+              style={{
+                background: '#0f172a',
+                color: '#fff',
+                border: '1px solid rgba(255, 255, 255, 0.15)',
+                padding: '0.35rem 0.6rem',
+                borderRadius: '6px',
+                fontSize: '0.78rem',
+                outline: 'none'
+              }}
+            >
+              <option value={5}>Top 5</option>
+              <option value={10}>Top 10</option>
+              <option value={20}>Top 20</option>
+            </select>
+          </div>
+        </div>
+
+        {moversLoading ? (
+          <div style={{ textAlign: 'center', padding: '1.5rem', color: '#94a3b8', fontSize: '0.85rem' }}>
+            Calculating NSE stock gainers &amp; losers...
+          </div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1rem' }}>
+            <div style={{ background: 'rgba(16, 185, 129, 0.04)', border: '1px solid rgba(16, 185, 129, 0.15)', borderRadius: '10px', padding: '0.9rem' }}>
+              <h4 style={{ fontSize: '0.9rem', fontWeight: '700', color: '#10b981', marginBottom: '0.65rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <TrendingUp size={15} /> Top {moverLimit} Gainers
+              </h4>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                {(movers?.gainers || []).map((s, idx) => (
+                  <div
+                    key={s.symbol}
+                    onClick={() => onSelectStock(s.symbol)}
+                    style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.5rem 0.7rem', background: 'rgba(15, 23, 42, 0.65)', borderRadius: '7px', cursor: 'pointer' }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: '700', color: '#fff', fontSize: '0.85rem' }}>#{idx + 1} {s.cleanSymbol}</div>
+                      <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>₹{s.startPrice} → ₹{s.currentPrice}</div>
+                    </div>
+                    <div style={{ textAlign: 'right', fontFamily: 'JetBrains Mono' }}>
+                      <div style={{ fontSize: '0.82rem', fontWeight: '700', color: '#10b981' }}>
+                        {s.changePercent >= 0 ? `+${s.changePercent}%` : `${s.changePercent}%`}
+                      </div>
+                      <div style={{ fontSize: '0.7rem', color: '#cbd5e1' }}>
+                        {s.change >= 0 ? `+₹${s.change}` : `₹${s.change}`}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ background: 'rgba(244, 63, 94, 0.04)', border: '1px solid rgba(244, 63, 94, 0.15)', borderRadius: '10px', padding: '0.9rem' }}>
+              <h4 style={{ fontSize: '0.9rem', fontWeight: '700', color: '#f43f5e', marginBottom: '0.65rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <TrendingDown size={15} /> Top {moverLimit} Losers
+              </h4>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                {(movers?.losers || []).map((s, idx) => (
+                  <div
+                    key={s.symbol}
+                    onClick={() => onSelectStock(s.symbol)}
+                    style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.5rem 0.7rem', background: 'rgba(15, 23, 42, 0.65)', borderRadius: '7px', cursor: 'pointer' }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: '700', color: '#fff', fontSize: '0.85rem' }}>#{idx + 1} {s.cleanSymbol}</div>
+                      <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>₹{s.startPrice} → ₹{s.currentPrice}</div>
+                    </div>
+                    <div style={{ textAlign: 'right', fontFamily: 'JetBrains Mono' }}>
+                      <div style={{ fontSize: '0.82rem', fontWeight: '700', color: '#f43f5e' }}>
+                        {s.changePercent >= 0 ? `+${s.changePercent}%` : `${s.changePercent}%`}
+                      </div>
+                      <div style={{ fontSize: '0.7rem', color: '#cbd5e1' }}>
+                        {s.change >= 0 ? `+₹${s.change}` : `₹${s.change}`}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Stocks Table */}

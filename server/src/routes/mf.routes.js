@@ -37,6 +37,42 @@ router.get('/categories', async (req, res) => {
 });
 
 /**
+ * GET /api/mf/top-performers?category=Large+Cap&period=today&limit=10
+ * Returns top performing mutual funds for today, yesterday, 5d, or 10d
+ */
+router.get('/top-performers', async (req, res) => {
+  try {
+    const { category = 'Large Cap', period = 'today', limit = 10 } = req.query;
+    const data = await MFService.getTopPerformers({
+      category,
+      period,
+      limit: Number(limit)
+    });
+    res.json({ success: true, data });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+/**
+ * GET /api/mf/:schemeCode/movers?days=5&limit=10
+ * Returns top 5/10/20 gainers & losers among the fund's holdings over 5 or 10 days
+ */
+router.get('/:schemeCode/movers', async (req, res) => {
+  try {
+    const { schemeCode } = req.params;
+    const { days = 5, limit = 10 } = req.query;
+    const data = await MFService.getHoldingsMovers(schemeCode, {
+      days: Number(days),
+      limit: Number(limit)
+    });
+    res.json({ success: true, data });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+/**
  * GET /api/mf/:schemeCode
  * Returns scheme detail + historical NAV chart data
  */

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { MutualFundAPI } from '../services/api';
-import { Search, Filter, PieChart, ChevronRight, Layers, Building } from 'lucide-react';
+import { Search, Filter, PieChart, ChevronRight, Layers, Building, TrendingUp, TrendingDown, Award } from 'lucide-react';
 
 const CATEGORY_TABS = [
   { label: 'All Funds', value: 'All' },
@@ -26,6 +26,12 @@ export default function MFListPage({ onSelectMF }) {
   const [search, setSearch] = useState('');
   const [familiesList, setFamiliesList] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  // Top performers leaderboard state
+  const [perfPeriod, setPerfPeriod] = useState('today'); // 'today' | 'yesterday' | '5d' | '10d'
+  const [perfLimit, setPerfLimit] = useState(5); // 5 | 10 | 20
+  const [topPerformers, setTopPerformers] = useState([]);
+  const [perfLoading, setPerfLoading] = useState(true);
 
   // Load categories & families metadata
   useEffect(() => {
@@ -63,6 +69,39 @@ export default function MFListPage({ onSelectMF }) {
     }
     fetchSchemes();
   }, [page, category, family, search]);
+
+  // Fetch top performers for active category & period
+  useEffect(() => {
+    async function fetchTopPerformers() {
+      try {
+        setPerfLoading(true);
+        const res = await MutualFundAPI.getTopPerformers({
+          category: category === 'All' ? 'All' : category,
+          period: perfPeriod,
+          limit: perfLimit
+        });
+        setTopPerformers(res?.items || []);
+      } catch (err) {
+        console.error('Error fetching top performers:', err);
+      } finally {
+        setPerfLoading(false);
+      }
+    }
+    fetchTopPerformers();
+  }, [category, perfPeriod, perfLimit]);
+
+  const formatPerfBadge = (metric) => {
+    if (!metric) return <span style={{ color: '#64748b' }}>-</span>;
+    const isUp = metric.changePercent >= 0;
+    return (
+      <span className={`pill-badge ${isUp ? 'up' : 'down'}`} style={{ fontSize: '0.75rem' }}>
+        {isUp ? `+${metric.changePercent}%` : `${metric.changePercent}%`}
+        <span style={{ opacity: 0.75, marginLeft: '0.25rem' }}>
+          ({isUp ? `+₹${metric.change?.toFixed(2)}` : `₹${metric.change?.toFixed(2)}`})
+        </span>
+      </span>
+    );
+  };
 
   return (
     <div>
@@ -108,6 +147,106 @@ export default function MFListPage({ onSelectMF }) {
             {tab.label}
           </button>
         ))}
+      </div>
+
+      {/* Top Performing Mutual Funds Leaderboard */}
+      <div className="glass-card" style={{ marginBottom: '1.5rem', padding: '1.25rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+          <div>
+            <h2 style={{ fontSize: '1.1rem', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#fff' }}>
+              <Award size={18} color="#f59e0b" /> Top Performing {category === 'All' ? 'All' : category} Funds
+            </h2>
+            <p style={{ fontSize: '0.8rem', color: '#94a3b8', marginTop: '0.15rem' }}>
+              Ranked by NAV return for Today, Yesterday, Last 5 Days, and Last 10 Days
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            {[
+              { label: 'Today', value: 'today' },
+              { label: 'Yesterday', value: 'yesterday' },
+              { label: 'Last 5 Days', value: '5d' },
+              { label: 'Last 10 Days', value: '10d' }
+            ].map(p => (
+              <button
+                key={p.value}
+                onClick={() => setPerfPeriod(p.value)}
+                className={`btn-secondary ${perfPeriod === p.value ? 'active' : ''}`}
+                style={{ padding: '0.35rem 0.65rem', fontSize: '0.78rem' }}
+              >
+                {p.label}
+              </button>
+            ))}
+
+            <select
+              value={perfLimit}
+              onChange={(e) => setPerfLimit(Number(e.target.value))}
+              style={{
+                background: '#0f172a',
+                color: '#fff',
+                border: '1px solid rgba(255, 255, 255, 0.15)',
+                padding: '0.35rem 0.6rem',
+                borderRadius: '6px',
+                fontSize: '0.78rem',
+                outline: 'none'
+              }}
+            >
+              <option value={5}>Top 5</option>
+              <option value={10}>Top 10</option>
+              <option value={20}>Top 20</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="table-responsive">
+          <table className="custom-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Scheme Name</th>
+                <th style={{ textAlign: 'right' }}>Latest NAV</th>
+                <th style={{ textAlign: 'right', color: perfPeriod === 'today' ? '#38bdf8' : undefined }}>Today</th>
+                <th style={{ textAlign: 'right', color: perfPeriod === 'yesterday' ? '#38bdf8' : undefined }}>Yesterday</th>
+                <th style={{ textAlign: 'right', color: perfPeriod === '5d' ? '#38bdf8' : undefined }}>Last 5 Days</th>
+                <th style={{ textAlign: 'right', color: perfPeriod === '10d' ? '#38bdf8' : undefined }}>Last 10 Days</th>
+              </tr>
+            </thead>
+            <tbody>
+              {perfLoading ? (
+                <tr>
+                  <td colSpan="7" style={{ textAlign: 'center', padding: '1.5rem', color: '#94a3b8', fontSize: '0.85rem' }}>
+                    Calculating {category} mutual fund returns...
+                  </td>
+                </tr>
+              ) : topPerformers.length === 0 ? (
+                <tr>
+                  <td colSpan="7" style={{ textAlign: 'center', padding: '1.5rem', color: '#94a3b8', fontSize: '0.85rem' }}>
+                    No performance data available for this category.
+                  </td>
+                </tr>
+              ) : (
+                topPerformers.map((item, idx) => (
+                  <tr key={item.schemeCode} onClick={() => onSelectMF(item.schemeCode)}>
+                    <td style={{ fontFamily: 'JetBrains Mono', color: '#f59e0b', fontWeight: '700' }}>
+                      {idx + 1}
+                    </td>
+                    <td>
+                      <div style={{ fontWeight: '600', color: '#fff', fontSize: '0.85rem' }}>{item.schemeName}</div>
+                      <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>{item.family} • {item.latestDate}</div>
+                    </td>
+                    <td style={{ textAlign: 'right', fontFamily: 'JetBrains Mono', fontWeight: '700', color: '#fff' }}>
+                      ₹{item.latestNav?.toFixed(2)}
+                    </td>
+                    <td style={{ textAlign: 'right' }}>{formatPerfBadge(item.today)}</td>
+                    <td style={{ textAlign: 'right' }}>{formatPerfBadge(item.yesterday)}</td>
+                    <td style={{ textAlign: 'right' }}>{formatPerfBadge(item.fiveDays)}</td>
+                    <td style={{ textAlign: 'right' }}>{formatPerfBadge(item.tenDays)}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* Filter by AMC Family dropdown */}

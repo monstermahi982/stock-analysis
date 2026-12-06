@@ -465,5 +465,66 @@ export const StockService = {
     const results = await Promise.all(promises);
     CacheService.set(cacheKey, results, CacheService.TTL.STOCK_QUOTE);
     return results;
+  },
+
+  /**
+   * Get top 5/10/20 NSE stock gainers & losers over today (1d), 5 days, or 10 days
+   */
+  async getMarketMovers({ days = 5, limit = 10 } = {}) {
+    const numDays = [1, 5, 10].includes(Number(days)) ? Number(days) : 5;
+    const numLimit = Math.min(20, Math.max(1, Number(limit) || 10));
+    const cacheKey = `stock_market_movers_${numDays}_${numLimit}`;
+    const cached = CacheService.get(cacheKey);
+    if (cached) return cached;
+
+    const allStocks = await this.fetchAllIndianStocks();
+    const candidates = allStocks.slice(0, 35);
+
+    const evaluated = await Promise.all(
+      candidates.map(async (stock) => {
+        try {
+          const hist = await this.getHistory(stock.symbol, '1mo', '1d');
+          const candles = hist?.candlesticks || [];
+          if (candles.length < 2) return null;
+
+          const latest = candles[candles.length - 1];
+          const baseIdx = Math.max(0, candles.length - 1 - numDays);
+          const base = candles[baseIdx];
+
+          const change = +(latest.close - base.close).toFixed(2);
+          const changePercent = base.close ? +((change / base.close) * 100).toFixed(2) : 0;
+
+          return {
+            symbol: stock.symbol,
+            cleanSymbol: stock.cleanSymbol,
+            name: stock.name,
+            sector: stock.sector,
+            startPrice: base.close,
+            startDate: base.time,
+            currentPrice: latest.close,
+            latestDate: latest.time,
+            change,
+            changePercent
+          };
+        } catch {
+          return null;
+        }
+      })
+    );
+
+    const valid = evaluated.filter(Boolean);
+    const gainers = [...valid].sort((a, b) => b.changePercent - a.changePercent).slice(0, numLimit);
+    const losers = [...valid].sort((a, b) => a.changePercent - b.changePercent).slice(0, numLimit);
+
+    const payload = {
+      days: numDays,
+      limit: numLimit,
+      totalEvaluated: valid.length,
+      gainers,
+      losers
+    };
+
+    CacheService.set(cacheKey, payload, 1800);
+    return payload;
   }
 };

@@ -36,6 +36,23 @@ router.get('/directory', async (req, res) => {
 });
 
 /**
+ * GET /api/stocks/movers?days=5&limit=10
+ * Returns top 5/10/20 NSE gainers & losers over 1, 5, or 10 days
+ */
+router.get('/movers', async (req, res) => {
+  try {
+    const { days = 5, limit = 10 } = req.query;
+    const data = await StockService.getMarketMovers({
+      days: Number(days),
+      limit: Number(limit)
+    });
+    res.json({ success: true, data });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+/**
  * GET /api/stocks/search?q=...
  */
 router.get('/search', async (req, res) => {
