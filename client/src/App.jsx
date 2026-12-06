@@ -4,18 +4,20 @@ import StockListPage from './pages/StockListPage';
 import StockDetailPage from './pages/StockDetailPage';
 import MFListPage from './pages/MFListPage';
 import MFDetailPage from './pages/MFDetailPage';
+import PersonalPage from './pages/PersonalPage';
+import { usePersonalStore } from './services/storage';
 import { 
   TrendingUp, 
   BarChart2, 
   PieChart, 
   LayoutDashboard, 
   Radio, 
-  Sparkles,
-  ArrowRight
+  Briefcase
 } from 'lucide-react';
 
 export default function App() {
-  const [currentView, setCurrentView] = useState('dashboard'); // 'dashboard' | 'stocks' | 'stockDetail' | 'mf' | 'mfDetail'
+  const personal = usePersonalStore();
+  const [currentView, setCurrentView] = useState('dashboard'); // 'dashboard' | 'stocks' | 'stockDetail' | 'mf' | 'mfDetail' | 'personal'
   const [selectedStock, setSelectedStock] = useState('RELIANCE.NS');
   const [selectedMF, setSelectedMF] = useState(120503); // default Axis ELSS Tax Saver
 
@@ -68,6 +70,26 @@ export default function App() {
           >
             <PieChart size={16} /> Mutual Funds
           </button>
+
+          <button
+            onClick={() => setCurrentView('personal')}
+            className={`nav-btn ${currentView === 'personal' ? 'active' : ''}`}
+          >
+            <Briefcase size={16} /> Personal
+            {(personal.holdings.length + personal.favStocks.length + personal.favMFs.length) > 0 && (
+              <span style={{
+                marginLeft: '0.3rem',
+                background: 'rgba(56, 189, 248, 0.2)',
+                color: '#38bdf8',
+                padding: '0.05rem 0.4rem',
+                borderRadius: '999px',
+                fontSize: '0.7rem',
+                fontFamily: 'JetBrains Mono'
+              }}>
+                {personal.holdings.length + personal.favStocks.length + personal.favMFs.length}
+              </span>
+            )}
+          </button>
         </nav>
 
         {/* Live Market Pulse indicator */}
@@ -111,6 +133,13 @@ export default function App() {
             schemeCode={selectedMF}
             onBack={() => setCurrentView('mf')}
             onSelectStock={handleSelectStock}
+          />
+        )}
+
+        {currentView === 'personal' && (
+          <PersonalPage
+            onSelectStock={handleSelectStock}
+            onSelectMF={handleSelectMF}
           />
         )}
       </main>

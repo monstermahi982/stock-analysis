@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { MutualFundAPI } from '../services/api';
-import { Search, Filter, PieChart, ChevronRight, Layers, Building, TrendingUp, TrendingDown, Award } from 'lucide-react';
+import { PersonalStore, usePersonalStore } from '../services/storage';
+import { Search, Filter, PieChart, ChevronRight, Layers, Building, TrendingUp, TrendingDown, Award, Star } from 'lucide-react';
 
 const CATEGORY_TABS = [
   { label: 'All Funds', value: 'All' },
@@ -16,6 +17,7 @@ const CATEGORY_TABS = [
 ];
 
 export default function MFListPage({ onSelectMF }) {
+  const personal = usePersonalStore();
   const [schemes, setSchemes] = useState([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -313,7 +315,9 @@ export default function MFListPage({ onSelectMF }) {
                   </td>
                 </tr>
               ) : (
-                schemes.map(scheme => (
+                schemes.map(scheme => {
+                  const isFav = personal.favMFs.some(m => Number(m.schemeCode) === Number(scheme.schemeCode));
+                  return (
                   <tr key={scheme.schemeCode} onClick={() => onSelectMF(scheme.schemeCode)}>
                     <td>
                       <div style={{ display: 'flex', flexDirection: 'column' }}>
@@ -349,11 +353,26 @@ export default function MFListPage({ onSelectMF }) {
                     <td style={{ textAlign: 'right', fontSize: '0.8rem', color: '#94a3b8' }}>
                       {scheme.date}
                     </td>
-                    <td style={{ textAlign: 'center', width: '40px' }}>
-                      <ChevronRight size={16} color="#64748b" />
+                    <td style={{ textAlign: 'center', width: '48px' }} onClick={(e) => e.stopPropagation()}>
+                      <button
+                        onClick={() => PersonalStore.toggleFavMF(scheme)}
+                        title={isFav ? 'Remove Favourite' : 'Add Favourite'}
+                        style={{
+                          background: isFav ? 'rgba(245, 158, 11, 0.15)' : 'rgba(255, 255, 255, 0.05)',
+                          border: `1px solid ${isFav ? 'rgba(245, 158, 11, 0.4)' : 'rgba(255, 255, 255, 0.1)'}`,
+                          color: isFav ? '#f59e0b' : '#94a3b8',
+                          padding: '0.28rem',
+                          borderRadius: '6px',
+                          cursor: 'pointer',
+                          display: 'inline-flex'
+                        }}
+                      >
+                        <Star size={13} fill={isFav ? '#f59e0b' : 'none'} />
+                      </button>
                     </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>

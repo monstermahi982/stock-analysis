@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { CacheService } from './cache.service.js';
-import { POPULAR_NSE_STOCKS } from '../config/constants.js';
+import { POPULAR_NSE_STOCKS, INDEX_CONSTITUENTS } from '../config/constants.js';
 
 const YAHOO_HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36',
@@ -468,22 +468,18 @@ export const StockService = {
   },
 
   /**
-   * Get top 5/10/20 NSE stock gainers & losers over today (1d), 5 days, or 10 days
+   * Shared helper: evaluate gainers & losers for a list of stock symbols over N days (1, 2, 5, 10)
    */
-  async getMarketMovers({ days = 5, limit = 10 } = {}) {
-    const numDays = [1, 5, 10].includes(Number(days)) ? Number(days) : 5;
+  async evaluateMoversForSymbols(symbolList, { days = 5, limit = 10, nameMap = new Map() } = {}) {
+    const numDays = [1, 2, 5, 10].includes(Number(days)) ? Number(days) : 5;
     const numLimit = Math.min(20, Math.max(1, Number(limit) || 10));
-    const cacheKey = `stock_market_movers_${numDays}_${numLimit}`;
-    const cached = CacheService.get(cacheKey);
-    if (cached) return cached;
-
-    const allStocks = await this.fetchAllIndianStocks();
-    const candidates = allStocks.slice(0, 35);
 
     const evaluated = await Promise.all(
-      candidates.map(async (stock) => {
+      symbolList.map(async (entry) => {
+        const symbol = typeof entry === 'string' ? entry : entry.symbol;
+        const cleanSymbol = symbol.replace(/\.(NS|BO)$/i, '');
         try {
-          const hist = await this.getHistory(stock.symbol, '1mo', '1d');
+          const hist = await this.getHistory(symbol, '1mo', '1d');
           const candles = hist?.candlesticks || [];
           if (candles.length < 2) return null;
 
@@ -495,10 +491,10 @@ export const StockService = {
           const changePercent = base.close ? +((change / base.close) * 100).toFixed(2) : 0;
 
           return {
-            symbol: stock.symbol,
-            cleanSymbol: stock.cleanSymbol,
-            name: stock.name,
-            sector: stock.sector,
+            symbol,
+            cleanSymbol,
+            name: (typeof entry === 'object' ? entry.name : null) || nameMap.get(symbol) || hist.name || cleanSymbol,
+            sector: (typeof entry === 'object' ? entry.sector : null) || 'NSE Equities',
             startPrice: base.close,
             startDate: base.time,
             currentPrice: latest.close,
@@ -516,12 +512,57 @@ export const StockService = {
     const gainers = [...valid].sort((a, b) => b.changePercent - a.changePercent).slice(0, numLimit);
     const losers = [...valid].sort((a, b) => a.changePercent - b.changePercent).slice(0, numLimit);
 
-    const payload = {
+    return {
       days: numDays,
       limit: numLimit,
       totalEvaluated: valid.length,
       gainers,
       losers
+    };
+  },
+
+  /**
+   * Get top 5/10/20 NSE stock gainers & losers over 1, 2, 5, or 10 days
+   */
+  async getMarketMovers({ days = 5, limit = 10 } = {}) {
+    const numDays = [1, 2, 5, 10].includes(Number(days)) ? Number(days) : 5;
+    const numLimit = Math.min(20, Math.max(1, Number(limit) || 10));
+    const cacheKey = `stock_market_movers_${numDays}_${numLimit}`;
+    const cached = CacheService.get(cacheKey);
+    if (cached) return cached;
+
+    const allStocks = await this.fetchAllIndianStocks();
+    const candidates = allStocks.slice(0, 35);
+    const payload = await this.evaluateMoversForSymbols(candidates, { days: numDays, limit: numLimit });
+
+    CacheService.set(cacheKey, payload, 1800);
+    return payload;
+  },
+
+  /**
+   * Get top 5/10 gainers & losers for a specific Indian index (nifty50, bankNifty, midcap100, smallcap)
+   */
+  async getIndexMovers({ index = 'nifty50', days = 1, limit = 5 } = {}) {
+    const validIndex = INDEX_CONSTITUENTS[index] ? index : 'nifty50';
+    const numDays = [1, 2, 5, 10].includes(Number(days)) ? Number(days) : 1;
+    const numLimit = Math.min(20, Math.max(1, Number(limit) || 5));
+    const cacheKey = `stock_index_movers_${validIndex}_${numDays}_${numLimit}`;
+    const cached = CacheService.get(cacheKey);
+    if (cached) return cached;
+
+    const allStocks = await this.fetchAllIndianStocks();
+    const nameMap = new Map(allStocks.map(s => [s.symbol, s.name]));
+    const symbols = INDEX_CONSTITUENTS[validIndex];
+
+    const result = await this.evaluateMoversForSymbols(symbols, {
+      days: numDays,
+      limit: numLimit,
+      nameMap
+    });
+
+    const payload = {
+      index: validIndex,
+      ...result
     };
 
     CacheService.set(cacheKey, payload, 1800);

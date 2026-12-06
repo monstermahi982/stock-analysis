@@ -1,8 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { StockAPI } from '../services/api';
-import { Search, TrendingUp, TrendingDown, ArrowUpDown, Filter, ChevronRight } from 'lucide-react';
+import { PersonalStore, usePersonalStore } from '../services/storage';
+import BuyStockModal from '../components/BuyStockModal';
+import { Search, TrendingUp, TrendingDown, ArrowUpDown, Filter, ChevronRight, Star } from 'lucide-react';
 
 export default function StockListPage({ onSelectStock }) {
+  const personal = usePersonalStore();
+  const [buyTarget, setBuyTarget] = useState(null);
   const [stocks, setStocks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -266,6 +270,7 @@ export default function StockListPage({ onSelectStock }) {
               ) : (
                 sorted.map(stock => {
                   const isUp = stock.change >= 0;
+                  const isFav = personal.favStocks.some(s => s.symbol === stock.symbol);
                   return (
                     <tr key={stock.symbol} onClick={() => onSelectStock(stock.symbol)}>
                       <td>
@@ -304,8 +309,39 @@ export default function StockListPage({ onSelectStock }) {
                       <td style={{ textAlign: 'right', fontFamily: 'JetBrains Mono', color: '#cbd5e1', fontSize: '0.8rem' }}>
                         {stock.volume ? Number(stock.volume).toLocaleString('en-IN') : '-'}
                       </td>
-                      <td style={{ textAlign: 'center', width: '40px' }}>
-                        <ChevronRight size={16} color="#64748b" />
+                      <td style={{ textAlign: 'right', width: '96px' }} onClick={(e) => e.stopPropagation()}>
+                        <div style={{ display: 'inline-flex', gap: '0.35rem', alignItems: 'center' }}>
+                          <button
+                            onClick={() => PersonalStore.toggleFavStock(stock)}
+                            title={isFav ? 'Remove Favourite' : 'Add Favourite'}
+                            style={{
+                              background: isFav ? 'rgba(245, 158, 11, 0.15)' : 'rgba(255, 255, 255, 0.05)',
+                              border: `1px solid ${isFav ? 'rgba(245, 158, 11, 0.4)' : 'rgba(255, 255, 255, 0.1)'}`,
+                              color: isFav ? '#f59e0b' : '#94a3b8',
+                              padding: '0.28rem',
+                              borderRadius: '6px',
+                              cursor: 'pointer',
+                              display: 'inline-flex'
+                            }}
+                          >
+                            <Star size={13} fill={isFav ? '#f59e0b' : 'none'} />
+                          </button>
+                          <button
+                            onClick={() => setBuyTarget(stock)}
+                            style={{
+                              background: 'rgba(16, 185, 129, 0.12)',
+                              border: '1px solid rgba(16, 185, 129, 0.35)',
+                              color: '#10b981',
+                              padding: '0.26rem 0.45rem',
+                              borderRadius: '6px',
+                              fontSize: '0.72rem',
+                              fontWeight: '700',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            Buy
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -342,6 +378,13 @@ export default function StockListPage({ onSelectStock }) {
           </div>
         )}
       </div>
+
+      <BuyStockModal
+        isOpen={Boolean(buyTarget)}
+        onClose={() => setBuyTarget(null)}
+        stock={buyTarget}
+        mode="BUY"
+      />
     </div>
   );
 }

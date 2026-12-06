@@ -37,6 +37,13 @@ export const StockAPI = {
       params: { days, limit }
     });
     return res.data.data;
+  },
+
+  getIndexMovers: async ({ index = 'nifty50', days = 1, limit = 5 } = {}) => {
+    const res = await axios.get(`${API_BASE}/stocks/index-movers`, {
+      params: { index, days, limit }
+    });
+    return res.data.data;
   }
 };
 
@@ -66,6 +73,13 @@ export const MutualFundAPI = {
   getTopPerformers: async ({ category = 'Large Cap', period = 'today', limit = 10 } = {}) => {
     const res = await axios.get(`${API_BASE}/mf/top-performers`, {
       params: { category, period, limit }
+    });
+    return res.data.data;
+  },
+
+  getCategoryMovers: async ({ category = 'Large Cap', days = 1, limit = 5 } = {}) => {
+    const res = await axios.get(`${API_BASE}/mf/category-movers`, {
+      params: { category, days, limit }
     });
     return res.data.data;
   },

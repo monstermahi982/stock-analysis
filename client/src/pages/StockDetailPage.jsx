@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { StockAPI } from '../services/api';
+import { PersonalStore, usePersonalStore } from '../services/storage';
+import BuyStockModal from '../components/BuyStockModal';
 import TradingViewChart from '../components/charts/TradingViewChart';
 import { 
   ArrowLeft, 
@@ -10,11 +12,15 @@ import {
   Activity, 
   Layers, 
   Table as TableIcon,
-  RefreshCw
+  RefreshCw,
+  Star,
+  ShoppingBag
 } from 'lucide-react';
 
 export default function StockDetailPage({ symbol, onBack }) {
+  const personal = usePersonalStore();
   const [quote, setQuote] = useState(null);
+  const [buyOpen, setBuyOpen] = useState(false);
   const [dailyHistory, setDailyHistory] = useState(null);
   const [chartHistory, setChartHistory] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -81,6 +87,8 @@ export default function StockDetailPage({ symbol, onBack }) {
   }
 
   const isUp = quote?.change >= 0;
+  const stockSymbol = quote?.symbol || symbol;
+  const isFav = personal.favStocks.some(s => s.symbol === stockSymbol);
 
   // Extract last day and last-to-last day from historical table
   const tableRows = dailyHistory?.tableData || [];
@@ -100,9 +108,36 @@ export default function StockDetailPage({ symbol, onBack }) {
           <ArrowLeft size={16} /> Back to Directory
         </button>
 
-        <button onClick={loadStockData} className="btn-secondary" title="Refresh live data">
-          <RefreshCw size={14} /> Refresh Quotes
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <button
+            onClick={() => PersonalStore.toggleFavStock({ symbol: stockSymbol, name: quote?.name || stockSymbol })}
+            className="btn-secondary"
+            style={{
+              borderColor: isFav ? 'rgba(245, 158, 11, 0.45)' : undefined,
+              color: isFav ? '#f59e0b' : undefined,
+              background: isFav ? 'rgba(245, 158, 11, 0.12)' : undefined
+            }}
+          >
+            <Star size={14} fill={isFav ? '#f59e0b' : 'none'} /> {isFav ? 'Favourited' : 'Add Favourite'}
+          </button>
+
+          <button
+            onClick={() => setBuyOpen(true)}
+            className="btn-secondary"
+            style={{
+              background: 'rgba(16, 185, 129, 0.14)',
+              borderColor: 'rgba(16, 185, 129, 0.4)',
+              color: '#10b981',
+              fontWeight: '700'
+            }}
+          >
+            <ShoppingBag size={14} /> Buy Stock
+          </button>
+
+          <button onClick={loadStockData} className="btn-secondary" title="Refresh live data">
+            <RefreshCw size={14} /> Refresh Quotes
+          </button>
+        </div>
       </div>
 
       {/* Stock Summary Hero Card */}
@@ -330,6 +365,18 @@ export default function StockDetailPage({ symbol, onBack }) {
           </div>
         )}
       </div>
+
+      <BuyStockModal
+        isOpen={buyOpen}
+        onClose={() => setBuyOpen(false)}
+        stock={{
+          symbol: stockSymbol,
+          cleanSymbol: stockSymbol.replace(/\.(NS|BO)$/i, ''),
+          name: quote?.name || stockSymbol,
+          currentPrice: quote?.currentPrice || 0
+        }}
+        mode="BUY"
+      />
     </div>
   );
 }

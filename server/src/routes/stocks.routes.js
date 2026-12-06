@@ -53,6 +53,24 @@ router.get('/movers', async (req, res) => {
 });
 
 /**
+ * GET /api/stocks/index-movers?index=nifty50&days=1&limit=5
+ * Returns top 5/10 gainers & losers for Nifty 50, Bank Nifty, Midcap 100, or Smallcap
+ */
+router.get('/index-movers', async (req, res) => {
+  try {
+    const { index = 'nifty50', days = 1, limit = 5 } = req.query;
+    const data = await StockService.getIndexMovers({
+      index,
+      days: Number(days),
+      limit: Number(limit)
+    });
+    res.json({ success: true, data });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+/**
  * GET /api/stocks/search?q=...
  */
 router.get('/search', async (req, res) => {

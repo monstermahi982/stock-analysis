@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { MutualFundAPI } from '../services/api';
+import { PersonalStore, usePersonalStore } from '../services/storage';
 import NavChart from '../components/charts/NavChart';
 import { 
   ArrowLeft, 
@@ -12,10 +13,12 @@ import {
   ShieldCheck, 
   Coins,
   Building2,
-  RefreshCw
+  RefreshCw,
+  Star
 } from 'lucide-react';
 
 export default function MFDetailPage({ schemeCode, onBack, onSelectStock }) {
+  const personal = usePersonalStore();
   const [detail, setDetail] = useState(null);
   const [holdings, setHoldings] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -69,6 +72,7 @@ export default function MFDetailPage({ schemeCode, onBack, onSelectStock }) {
   }
 
   const isNavUp = detail?.navChange >= 0;
+  const isFav = personal.favMFs.some(m => Number(m.schemeCode) === Number(schemeCode));
 
   return (
     <div>
@@ -78,9 +82,28 @@ export default function MFDetailPage({ schemeCode, onBack, onSelectStock }) {
           <ArrowLeft size={16} /> Back to Mutual Funds
         </button>
 
-        <button onClick={loadData} className="btn-secondary" title="Refresh data">
-          <RefreshCw size={14} /> Refresh Holdings Quotes
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <button
+            onClick={() => PersonalStore.toggleFavMF({
+              schemeCode: Number(schemeCode),
+              schemeName: detail?.schemeName || `Scheme ${schemeCode}`,
+              category: detail?.category || '',
+              family: detail?.fundHouse || ''
+            })}
+            className="btn-secondary"
+            style={{
+              borderColor: isFav ? 'rgba(245, 158, 11, 0.45)' : undefined,
+              color: isFav ? '#f59e0b' : undefined,
+              background: isFav ? 'rgba(245, 158, 11, 0.12)' : undefined
+            }}
+          >
+            <Star size={14} fill={isFav ? '#f59e0b' : 'none'} /> {isFav ? 'Favourited' : 'Add Favourite'}
+          </button>
+
+          <button onClick={loadData} className="btn-secondary" title="Refresh data">
+            <RefreshCw size={14} /> Refresh Holdings Quotes
+          </button>
+        </div>
       </div>
 
       {/* Fund Metadata Hero Card */}

@@ -55,6 +55,24 @@ router.get('/top-performers', async (req, res) => {
 });
 
 /**
+ * GET /api/mf/category-movers?category=Large+Cap&days=1&limit=5
+ * Returns top 5/10 gainer & loser mutual funds for 1, 2, 5, or 10 days
+ */
+router.get('/category-movers', async (req, res) => {
+  try {
+    const { category = 'Large Cap', days = 1, limit = 5 } = req.query;
+    const data = await MFService.getCategoryMovers({
+      category,
+      days: Number(days),
+      limit: Number(limit)
+    });
+    res.json({ success: true, data });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+/**
  * GET /api/mf/:schemeCode/movers?days=5&limit=10
  * Returns top 5/10/20 gainers & losers among the fund's holdings over 5 or 10 days
  */

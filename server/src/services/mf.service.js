@@ -514,6 +514,78 @@ export const MFService = {
   },
 
   /**
+   * Get top 5/10 gainer & loser mutual fund schemes in a category over 1, 2, 5, or 10 days
+   */
+  async getCategoryMovers({ category = 'Large Cap', days = 1, limit = 5 } = {}) {
+    const numDays = [1, 2, 5, 10].includes(Number(days)) ? Number(days) : 1;
+    const numLimit = Math.min(20, Math.max(1, Number(limit) || 5));
+    const cacheKey = `mf_cat_movers_${category}_${numDays}_${numLimit}`;
+    const cached = CacheService.get(cacheKey);
+    if (cached) return cached;
+
+    const all = await this.fetchAllRawSchemes();
+    let pool = all;
+    if (category && category !== 'All') {
+      const catLower = category.toLowerCase();
+      pool = pool.filter(s => s.category.toLowerCase().includes(catLower));
+    }
+
+    const candidates = pool.slice(0, 28);
+    const evaluated = await Promise.all(
+      candidates.map(async (scheme) => {
+        try {
+          const perfCacheKey = `mf_perf_raw_${scheme.schemeCode}`;
+          let navHistory = CacheService.get(perfCacheKey);
+          if (!navHistory) {
+            const res = await axios.get(`https://api.mfapi.in/mf/${scheme.schemeCode}`, { timeout: 8000 });
+            navHistory = (res.data?.data || []).slice(0, 20);
+            CacheService.set(perfCacheKey, navHistory, CacheService.TTL.MF_HISTORY);
+          }
+          if (navHistory.length < 2) return null;
+
+          const latestEntry = navHistory[0];
+          const baseIdx = Math.min(numDays, navHistory.length - 1);
+          const baseEntry = navHistory[baseIdx];
+          const latestNav = parseFloat(latestEntry?.nav) || 0;
+          const startNav = parseFloat(baseEntry?.nav) || 0;
+          const ret = computeNavReturn(latestEntry, baseEntry);
+
+          return {
+            schemeCode: scheme.schemeCode,
+            schemeName: scheme.schemeName,
+            category: scheme.category,
+            family: scheme.family,
+            latestNav,
+            startNav,
+            latestDate: latestEntry?.date || scheme.date,
+            startDate: baseEntry?.date || '',
+            change: ret.change,
+            changePercent: ret.changePercent
+          };
+        } catch {
+          return null;
+        }
+      })
+    );
+
+    const valid = evaluated.filter(Boolean);
+    const gainers = [...valid].sort((a, b) => b.changePercent - a.changePercent).slice(0, numLimit);
+    const losers = [...valid].sort((a, b) => a.changePercent - b.changePercent).slice(0, numLimit);
+
+    const payload = {
+      category,
+      days: numDays,
+      limit: numLimit,
+      totalEvaluated: valid.length,
+      gainers,
+      losers
+    };
+
+    CacheService.set(cacheKey, payload, 1800);
+    return payload;
+  },
+
+  /**
    * Get historical top gainers and losers among a mutual fund's underlying stocks over last N days (5 or 10 days)
    */
   async getHoldingsMovers(schemeCode, { days = 5, limit = 10 } = {}) {
